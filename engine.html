@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Steel Finish Engines: V-Twin, Single, Inline - AR Ready</title>
+    <style>
+        body { margin: 0; overflow: hidden; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        #info {
+            position: absolute; top: 20px; left: 20px; color: white; background: rgba(0,0,0,0.8);
+            padding: 12px 20px; border-radius: 8px; pointer-events: none; backdrop-filter: blur(8px);
+            z-index: 20; font-size: 14px; border-left: 4px solid #ff5500; font-weight: 500;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        }
+        #controls-note {
+            position: absolute; bottom: 20px; left: 20px; color: rgba(255,255,255,0.8);
+            background: rgba(0,0,0,0.6); padding: 6px 12px; border-radius: 5px; font-size: 12px;
+            pointer-events: none; font-family: monospace; z-index: 20; backdrop-filter: blur(4px);
+        }
+        .engine-switch-bar {
+            position: absolute; top: 20px; right: 20px; background: rgba(0,0,0,0.85);
+            backdrop-filter: blur(8px); padding: 10px 18px; border-radius: 50px; display: flex; gap: 12px;
+            z-index: 30; border: 1px solid rgba(255,85,0,0.6); font-family: monospace;
+        }
+        .engine-switch-bar button {
+            background: #2a2a2a; border: none; color: #ffaa77; padding: 8px 22px; border-radius: 40px;
+            font-weight: bold; font-size: 14px; cursor: pointer; transition: all 0.2s ease;
+            font-family: inherit; border-bottom: 2px solid #ff5500; letter-spacing: 0.5px;
+        }
+        .engine-switch-bar button.active { background: #ff5500; color: white; border-bottom-color: white; box-shadow: 0 0 12px rgba(255,85,0,0.6); }
+        .engine-switch-bar button:hover:not(.active) { background: #ff5500; color: white; transform: scale(1.02); }
+        #ar-button {
+            position: absolute; bottom: 20px; right: 20px; background: #ff5500; color: white; border: none;
+            border-radius: 50px; padding: 12px 26px; font-weight: bold; font-size: 16px; cursor: pointer;
+            z-index: 30; box-shadow: 0 4px 15px rgba(0,0,0,0.4); transition: transform 0.2s, background 0.2s;
+            font-family: inherit; letter-spacing: 1px;
+        }
+        #ar-button:hover { background: #ff7744; transform: scale(1.02); }
+        @media (max-width: 700px) {
+            .engine-switch-bar button { padding: 5px 12px; font-size: 10px; }
+            .engine-switch-bar { gap: 6px; padding: 8px 12px; top: 10px; right: 10px; }
+            #info { font-size: 10px; top: 10px; left: 10px; padding: 6px 12px; }
+            #ar-button { padding: 8px 16px; font-size: 14px; bottom: 16px; right: 16px; }
+        }
+    </style>
+</head>
+<body>
+    <div id="info"><strong>⚙️ STEEL FINISH ENGINES</strong> | High Metalness | Cool Gray Tones | AR Ready</div>
+    <div class="engine-switch-bar">
+        <button id="btn-vtwin" class="active">🏍️ V-TWIN</button>
+        <button id="btn-single">🔧 SINGLE</button>
+        <button id="btn-inline">🔍 INLINE 4</button>
+    </div>
+    <div id="controls-note">🖱️ Drag to rotate | Right-click pan | Scroll zoom | ✨ <strong>AR Ready</strong> (click below)</div>
+    <button id="ar-button">📱 ENTER AR</button>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+        import { ARButton } from 'three/addons/webxr/ARButton.js';
+
+        // --- Setup Scene, Camera, Renderers (WebXR enabled) ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x050b1a);
+        scene.fog = new THREE.FogExp2(0x050b1a, 0.006);
+
+        const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(3.4, 2.5, 4.4);
+        camera.lookAt(0, 0.6, 0);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.setPixelRatio(window.devicePixelRatio);
+        renderer.xr.enabled = true;
+        document.body.appendChild(renderer.domElement);
+
+        const labelRenderer = new CSS2DRenderer();
+        labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        labelRenderer.domElement.style.position = 'absolute';
+        labelRenderer.domElement.style.top = '0px';
+        labelRenderer.domElement.style.left = '0px';
+        labelRenderer.domElement.style.pointerEvents = 'none';
+        document.body.appendChild(labelRenderer.domElement);
+
+        // --- AR Button Handler ---
+        document.getElementById('ar-button').addEventListener('click', () => {
+            if (renderer.xr.isPresenting) return;
+            const sessionInit = { optionalFeatures: ['local-floor', 'bounded-floor'] };
+            ARButton.createButton(renderer, sessionInit);
+            document.getElementById('ar-button').style.display = 'none';
+        });
+
+        // --- Controls ---
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true; controls.dampingFactor = 0.06;
+        controls.rotateSpeed = 1.0; controls.zoomSpeed = 1.2;
+        controls.panSpeed = 0.8; controls.enableZoom = true;
+        controls.target.set(0, 0.6, 0);
+
+        // --- Environment Map & Lighting for Steel Reflection ---
+        const cubeTextureLoader = new THREE.CubeTextureLoader();
+        const envMap = cubeTextureLoader.load([
+            'https://threejs.org/examples/textures/cube/SwedishRoyal/px.jpg',
+            'https://threejs.org/examples/textures/cube/SwedishRoyal/nx.jpg',
+            'https://threejs.org/examples/textures/cube/SwedishRoyal/py.jpg',
+            'https://threejs.org/examples/textures/cube/SwedishRoyal/ny.jpg',
+            'https://threejs.org/examples/textures/cube/SwedishRoyal/pz.jpg',
+            'https://threejs.org/examples/textures/cube/SwedishRoyal/nz.jpg'
+        ]);
+        scene.environment = envMap;
+        scene.background = envMap;
+
+        // Advanced lighting to enhance steel appearance
+        const ambientLight = new THREE.AmbientLight(0x606080, 0.65);
+        scene.add(ambientLight);
+        const mainLight = new THREE.DirectionalLight(0xffffff, 1.6);
+        mainLight.position.set(3.5, 5, 2.2);
+        mainLight.castShadow = true;
+        mainLight.shadow.mapSize.width = 2048;
+        mainLight.shadow.mapSize.height = 2048;
+        mainLight.shadow.camera.near = 0.5;
+        mainLight.shadow.camera.far = 8;
+        scene.add(mainLight);
+        const fillLight = new THREE.PointLight(0xaaccff, 0.7);
+        fillLight.position.set(0, 1.2, 1.8);
+        scene.add(fillLight);
+        const rimLight = new THREE.PointLight(0x88aaff, 0.9);
+        rimLight.position.set(-2.5, 2.2, -3.5);
+        scene.add(rimLight);
+        const backLight = new THREE.PointLight(0xccaa88, 0.65);
+        backLight.position.set(1.2, 1.0, -2.2);
+        scene.add(backLight);
+        const underGlow = new THREE.PointLight(0xff8866, 0.45);
+        underGlow.position.set(0, -0.5, 0.9);
+        scene.add(underGlow);
+        const coolFill = new THREE.PointLight(0x88aaff, 0.55);
+        coolFill.position.set(1.5, 1.8, 1.2);
+        scene.add(coolFill);
+        
+        // Ground reference
+        const gridHelper = new THREE.GridHelper(7, 24, 0x88aaff, 0x335588);
+        gridHelper.position.y = -0.78;
+        gridHelper.material.transparent = true; gridHelper.material.opacity = 0.2;
+        scene.add(gridHelper);
+        const shadowCatcher = new THREE.Mesh(
+            new THREE.PlaneGeometry(6.5, 6.5),
+            new THREE.ShadowMaterial({ opacity: 0.5, color: 0x000000, transparent: true, side: THREE.DoubleSide })
+        );
+        shadowCatcher.rotation.x = -Math.PI/2;
+        shadowCatcher.position.y = -0.78;
+        shadowCatcher.receiveShadow = true;
+        scene.add(shadowCatcher);
+
+        // --- Steel Material Definitions ---
+        // Main steel: cool gray, high metalness, low roughness, slight clearcoat
+        const steelMat = new THREE.MeshStandardMaterial({
+            color: 0x9aa5b5,
+            metalness: 0.92,
+            roughness: 0.28,
+            clearcoat: 0.9,
+            clearcoatRoughness: 0.15,
+            emissive: 0x000000
+        });
+        // Darker steel for bolts and some parts
+        const darkSteelMat = new THREE.MeshStandardMaterial({
+            color: 0x7a8595,
+            metalness: 0.88,
+            roughness: 0.35,
+            clearcoat: 0.8
+        });
+        // Polished steel for moving parts (pistons, pulleys)
+        const polishedSteelMat = new THREE.MeshStandardMaterial({
+            color: 0xb0bcc9,
+            metalness: 0.96,
+            roughness: 0.22,
+            clearcoat: 1.0,
+            emissive: 0x111111,
+            emissiveIntensity: 0.05
+        });
+        // Steel for exhaust (slightly darker, higher roughness)
+        const exhaustSteelMat = new THREE.MeshStandardMaterial({
+            color: 0x8a95a5,
+            metalness: 0.85,
+            roughness: 0.45,
+            clearcoat: 0.6
+        });
+        // Transparent steel for inline engine block (cool tint)
+        const transparentSteelMat = new THREE.MeshPhysicalMaterial({
+            color: 0x9aa5b5,
+            metalness: 0.88,
+            roughness: 0.28,
+            transparent: true,
+            opacity: 0.45,
+            clearcoat: 0.95,
+            side: THREE.DoubleSide
+        });
+        // Steel for cooling fins (slightly lighter)
+        const finSteelMat = new THREE.MeshStandardMaterial({
+            color: 0xaab5c5,
+            metalness: 0.89,
+            roughness: 0.32
+        });
+
+        // Helper: add bolts with steel material
+        function addBolts(group, positions, radius = 0.08, material = polishedSteelMat) {
+            positions.forEach(pos => {
+                const bolt = new THREE.Mesh(new THREE.SphereGeometry(radius, 12, 12), material);
+                bolt.position.set(pos[0], pos[1], pos[2]);
+                bolt.castShadow = true;
+                group.add(bolt);
+            });
+        }
+
+        // ========== 1. V-TWIN ENGINE (Steel Finish) ==========
+        const vtwinGroup = new THREE.Group();
+        vtwinGroup.visible = true;
+        
+        // Crankcase
+        const crankMain = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.95, 1.75), steelMat);
+        crankMain.castShadow = true; crankMain.position.y = 0; vtwinGroup.add(crankMain);
+        
+        // Cylinders with cooling fins
+        const addFinCylinder = (posX, posZ, rotX) => {
+            const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.58, 1.08, 36), steelMat);
+            cyl.position.set(posX, 0.5, posZ);
+            cyl.rotation.x = rotX;
+            cyl.castShadow = true;
+            vtwinGroup.add(cyl);
+            for (let i = -0.45; i <= 0.5; i+=0.18) {
+                const fin = new THREE.Mesh(new THREE.TorusGeometry(0.59, 0.045, 16, 48), finSteelMat);
+                fin.rotation.x = Math.PI/2;
+                fin.position.set(posX, 0.5 + i + (rotX*0.15), posZ + 0.1);
+                fin.castShadow = true;
+                vtwinGroup.add(fin);
+            }
+        };
+        addFinCylinder(-0.48, 0.98, -0.38);
+        addFinCylinder(0.48, 0.88, 0.38);
+        
+        // Pistons (polished steel)
+        const pistonMat = polishedSteelMat;
+        const frontPiston = new THREE.Mesh(new THREE.CylinderGeometry(0.39, 0.41, 0.6, 32), pistonMat);
+        frontPiston.position.set(-0.48, 0.2, 1.35); vtwinGroup.add(frontPiston);
+        const rearPiston = new THREE.Mesh(new THREE.CylinderGeometry(0.39, 0.41, 0.6, 32), pistonMat);
+        rearPiston.position.set(0.48, 0.2, 1.25); vtwinGroup.add(rearPiston);
+        
+        // Rocker boxes
+        const rockerMat = steelMat;
+        const frontRock = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.4, 0.8), rockerMat);
+        frontRock.position.set(-0.48, 1.02, 1.22); vtwinGroup.add(frontRock);
+        const rearRock = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.4, 0.8), rockerMat);
+        rearRock.position.set(0.48, 1.02, 1.12); vtwinGroup.add(rearRock);
+        
+        // Pushrods (dark steel)
+        const rodMat = darkSteelMat;
+        const pushrodPos = [[-0.72,0.72,1.5], [-0.22,0.72,1.5], [0.22,0.72,1.4], [0.72,0.72,1.4]];
+        pushrodPos.forEach(pos => {
+            const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.58, 8), rodMat);
+            rod.position.set(pos[0], pos[1], pos[2]); vtwinGroup.add(rod);
+        });
+        
+        // Exhaust headers (darker steel)
+        const leftPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.21, 1.15, 16), exhaustSteelMat);
+        leftPipe.position.set(-0.75, 0.28, -1.0); leftPipe.rotation.z = 0.65; vtwinGroup.add(leftPipe);
+        const rightPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.21, 1.15, 16), exhaustSteelMat);
+        rightPipe.position.set(0.75, 0.28, -1.0); rightPipe.rotation.z = -0.65; vtwinGroup.add(rightPipe);
+        
+        // Belt drive and pulley
+        const beltCover = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.88, 0.28, 32), darkSteelMat);
+        beltCover.rotation.z = Math.PI/2; beltCover.position.set(1.05, 0.22, 0.25); vtwinGroup.add(beltCover);
+        const vtwinFan = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.12, 28), polishedSteelMat);
+        vtwinFan.position.set(1.2, 0.28, 0.92); vtwinGroup.add(vtwinFan);
+        
+        // Bolts
+        addBolts(vtwinGroup, [[-0.95,0.48,0.7], [0.95,0.48,0.7], [-0.95,-0.22,0.7], [0.95,-0.22,0.7]], 0.095, polishedSteelMat);
+        addBolts(vtwinGroup, [[-0.65,0.85,1.45], [0.65,0.85,1.35]], 0.07, polishedSteelMat);
+        
+        // Label
+        const vtwinLabelDiv = document.createElement('div');
+        vtwinLabelDiv.textContent = '🏍️ V-TWIN | Steel Forged Crankcase';
+        vtwinLabelDiv.style.cssText = 'color:#c0d0ff; background:rgba(0,0,0,0.7); padding:4px 14px; border-radius:6px; font-size:12px; font-weight:bold; border-left:3px solid #88aaff; backdrop-filter:blur(4px);';
+        const vtwinLabel = new CSS2DObject(vtwinLabelDiv);
+        vtwinLabel.position.set(0, 1.42, 0); vtwinGroup.add(vtwinLabel);
+        scene.add(vtwinGroup);
+        
+        // ========== 2. SINGLE CYLINDER (Steel Finish) ==========
+        const singleGroup = new THREE.Group();
+        singleGroup.visible = false;
+        const singleBase = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.88, 1.58), steelMat);
+        singleBase.castShadow = true; singleGroup.add(singleBase);
+        
+        // Cylinder with cooling fins
+        const singleCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.66, 1.15, 36), steelMat);
+        singleCyl.position.set(0, 0.58, 0.95); singleCyl.castShadow = true; singleGroup.add(singleCyl);
+        for (let i = -0.48; i <= 0.55; i+=0.16) {
+            const fin = new THREE.Mesh(new THREE.TorusGeometry(0.67, 0.048, 18, 52), finSteelMat);
+            fin.rotation.x = Math.PI/2; fin.position.set(0, 0.58 + i, 1.05); fin.castShadow = true; singleGroup.add(fin);
+        }
+        
+        const singlePiston = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.5, 0.65, 32), polishedSteelMat);
+        singlePiston.position.set(0, 0.24, 1.28); singleGroup.add(singlePiston);
+        
+        const singleHead = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.45, 0.95), steelMat);
+        singleHead.position.set(0, 1.12, 1.1); singleGroup.add(singleHead);
+        
+        // Exhaust with heat shield
+        const exhaustPort = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.23, 1.0, 14), exhaustSteelMat);
+        exhaustPort.position.set(0.68, 0.34, -0.82); exhaustPort.rotation.z = 0.7; singleGroup.add(exhaustPort);
+        const heatShield = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.55, 14), darkSteelMat);
+        heatShield.position.set(0.95, 0.24, -0.48); heatShield.rotation.z = 0.5; singleGroup.add(heatShield);
+        
+        // Carburetor
+        const carb = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.5, 0.6), darkSteelMat);
+        carb.position.set(-0.75, 0.68, 0.48); singleGroup.add(carb);
+        const carbIntake = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.45, 12), darkSteelMat);
+        carbIntake.position.set(-1.05, 0.68, 0.48); singleGroup.add(carbIntake);
+        
+        // Kickstarter
+        const kickLever = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.38, 0.85), darkSteelMat);
+        kickLever.position.set(0.92, -0.18, -1.02); kickLever.rotation.z = 0.45; singleGroup.add(kickLever);
+        
+        const singleFan = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.13, 24), polishedSteelMat);
+        singleFan.position.set(1.12, 0.3, 1.2); singleGroup.add(singleFan);
+        
+        addBolts(singleGroup, [[-0.6,0.45,0.75], [0.6,0.45,0.75], [-0.6,-0.2,0.75], [0.6,-0.2,0.75]], 0.09, polishedSteelMat);
+        
+        const singleLabelDiv = document.createElement('div');
+        singleLabelDiv.textContent = '🔧 SINGLE CYLINDER | Steel Monoblock';
+        singleLabelDiv.style.cssText = 'color:#c0d0ff; background:rgba(0,0,0,0.7); padding:4px 14px; border-radius:6px; font-size:12px; font-weight:bold; border-left:3px solid #88aaff;';
+        const singleLabel = new CSS2DObject(singleLabelDiv);
+        singleLabel.position.set(0, 1.48, 0); singleGroup.add(singleLabel);
+        scene.add(singleGroup);
+        
+        // ========== 3. INLINE 4 (Transparent Steel Finish) ==========
+        const inlineGroup = new THREE.Group();
+        inlineGroup.visible = false;
+        
+        const inlineBlock = new THREE.Mesh(new THREE.BoxGeometry(2.05, 1.3, 2.5), transparentSteelMat);
+        inlineBlock.castShadow = true; inlineGroup.add(inlineBlock);
+        
+        const headGlass = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.62, 2.15), new THREE.MeshPhysicalMaterial({ color: 0x9aa5b5, metalness: 0.85, transparent: true, opacity: 0.48, side: THREE.DoubleSide }));
+        headGlass.position.y = 0.73; inlineGroup.add(headGlass);
+        
+        // 4 Pistons (polished steel)
+        const pistonPos = [-0.76, -0.26, 0.26, 0.76];
+        const inlinePistons = [];
+        pistonPos.forEach((x, idx) => {
+            const pistonMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.38, 0.62, 32), polishedSteelMat);
+            pistonMesh.position.set(x, 0.13, 1.08); inlineGroup.add(pistonMesh);
+            inlinePistons.push({ mesh: pistonMesh, baseY: 0.13, offset: idx });
+            const rod = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.52, 0.32), darkSteelMat);
+            rod.position.set(x, -0.34, 1.0); inlineGroup.add(rod);
+        });
+        
+        // Crankshaft
+        const crankInline = new THREE.Group();
+        const crankBar = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 1.95, 16), polishedSteelMat);
+        crankBar.rotation.z = Math.PI/2; crankBar.position.set(0, -0.5, 0.98); crankInline.add(crankBar);
+        pistonPos.forEach(x => {
+            const throwPart = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.34, 14), polishedSteelMat);
+            throwPart.position.set(x, -0.5, 1.08); throwPart.rotation.z = Math.PI/2; crankInline.add(throwPart);
+        });
+        inlineGroup.add(crankInline);
+        
+        // Camshaft
+        const camshaft = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 1.75, 14), steelMat);
+        camshaft.rotation.z = Math.PI/2; camshaft.position.set(0, 0.88, 0.58); inlineGroup.add(camshaft);
+        pistonPos.forEach(x => {
+            const valveStem = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.55, 8), darkSteelMat);
+            valveStem.position.set(x, 0.93, 0.82); inlineGroup.add(valveStem);
+        });
+        
+        // Timing cover and pulleys
+        const timingCover = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.92, 0.3, 32), darkSteelMat);
+        timingCover.rotation.z = Math.PI/2; timingCover.position.set(1.32, 0.18, 0.72); inlineGroup.add(timingCover);
+        const inlineFanGroup = new THREE.Group();
+        const fanCenter = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.58, 0.13, 24), darkSteelMat);
+        inlineFanGroup.add(fanCenter);
+        for (let i=0;i<4;i++) {
+            const blade = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.07, 1.22), polishedSteelMat);
+            const angle = i*Math.PI/2;
+            blade.position.set(Math.cos(angle)*0.86, 0, Math.sin(angle)*0.86);
+            blade.rotation.z = angle;
+            inlineFanGroup.add(blade);
+        }
+        inlineFanGroup.position.set(1.72, 0.24, 0.1); inlineGroup.add(inlineFanGroup);
+        
+        const camPulley = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.24, 36), polishedSteelMat);
+        camPulley.position.set(1.32, 0.82, 0.78); inlineGroup.add(camPulley);
+        
+        // Exhaust manifold (steel)
+        [[-0.75,0.18,-1.32], [-0.25,0.2,-1.36], [0.25,0.2,-1.36], [0.75,0.18,-1.32]].forEach(pos => {
+            const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.19, 0.75, 14), exhaustSteelMat);
+            pipe.position.set(pos[0], pos[1], pos[2]); pipe.rotation.x = 0.28; inlineGroup.add(pipe);
+        });
+        
+        const inlineLabelDiv = document.createElement('div');
+        inlineLabelDiv.textContent = '🔍 INLINE 4 | Transparent Steel Block | DOHC';
+        inlineLabelDiv.style.cssText = 'color:#c0d0ff; background:rgba(0,0,0,0.7); padding:4px 14px; border-radius:6px; font-size:12px; font-weight:bold; border-left:3px solid #88aaff;';
+        const inlineLabel = new CSS2DObject(inlineLabelDiv);
+        inlineLabel.position.set(0, 1.52, 0); inlineGroup.add(inlineLabel);
+        scene.add(inlineGroup);
+        
+        // ========== ANIMATION ==========
+        let time = 0;
+        function animateEngines() {
+            time += 0.022;
+            const rpm = 5.2;
+            if (vtwinGroup.visible) {
+                frontPiston.position.y = 0.2 + Math.sin(time * rpm) * 0.148;
+                rearPiston.position.y = 0.2 + Math.sin(time * rpm + Math.PI) * 0.148;
+                vtwinFan.rotation.z += 0.055;
+                vtwinGroup.position.y = Math.sin(time * 26) * 0.0006;
+            }
+            if (singleGroup.visible) {
+                singlePiston.position.y = 0.24 + Math.sin(time * rpm * 1.18) * 0.158;
+                singleFan.rotation.z += 0.06;
+                singleGroup.position.y = Math.sin(time * 27) * 0.00055;
+            }
+            if (inlineGroup.visible) {
+                inlinePistons.forEach((p, idx) => {
+                    p.mesh.position.y = p.baseY + Math.sin(time * rpm + idx * 1.25) * 0.152;
+                });
+                inlineFanGroup.rotation.z += 0.065;
+                camPulley.rotation.z += 0.052;
+                crankInline.rotation.x = Math.sin(time * rpm) * 0.22;
+                crankInline.rotation.z = Math.sin(time * rpm) * 0.12;
+                inlineGroup.position.y = Math.sin(time * 28) * 0.0005;
+            }
+            const glowIntensity = 0.55 + Math.sin(time * 6.2) * 0.12;
+            underGlow.intensity = glowIntensity;
+            coolFill.intensity = 0.55 + Math.sin(time * 4.8) * 0.08;
+        }
+        
+        // Button switching
+        const btnV = document.getElementById('btn-vtwin');
+        const btnS = document.getElementById('btn-single');
+        const btnI = document.getElementById('btn-inline');
+        function setActive(group, btn) {
+            vtwinGroup.visible = false; singleGroup.visible = false; inlineGroup.visible = false;
+            group.visible = true;
+            [btnV, btnS, btnI].forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+        }
+        btnV.addEventListener('click', () => setActive(vtwinGroup, btnV));
+        btnS.addEventListener('click', () => setActive(singleGroup, btnS));
+        btnI.addEventListener('click', () => setActive(inlineGroup, btnI));
+        
+        // AR session handling
+        renderer.xr.addEventListener('sessionstart', () => { controls.enabled = false; });
+        renderer.xr.addEventListener('sessionend', () => {
+            controls.enabled = true;
+            camera.position.set(3.4, 2.5, 4.4);
+            controls.target.set(0, 0.6, 0);
+            controls.update();
+            document.getElementById('ar-button').style.display = 'block';
+        });
+        
+        function renderLoop() {
+            animateEngines();
+            if (!renderer.xr.isPresenting) controls.update();
+            renderer.render(scene, camera);
+            labelRenderer.render(scene, camera);
+            requestAnimationFrame(renderLoop);
+        }
+        renderLoop();
+        
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>
